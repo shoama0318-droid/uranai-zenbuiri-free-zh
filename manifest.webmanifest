@@ -1,0 +1,38 @@
+{
+  "name": "占卜全集 ― 珑珑的占卜屋（免费版）",
+  "short_name": "珑珑的占卜屋",
+  "description": "20种占术与今日运势，由小狐仙珑珑一并为你解读的占卜软件。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "id": ".",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf3e3",
+  "theme_color": "#8f2a20",
+  "categories": [
+    "entertainment",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
