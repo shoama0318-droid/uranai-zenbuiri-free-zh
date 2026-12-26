@@ -129,6 +129,7 @@ p{line-height:1.75;margin:6px 0}
 .method .m-sub{font-size:10.5px;color:var(--ink2);margin-top:1px;line-height:1.35}
 .method.locked{opacity:.55}
 .method .lock{position:absolute;top:3px;right:5px;font-size:10px;color:var(--kin)}
+.method .lock svg{width:11px;height:11px;vertical-align:-1px;margin-right:2px}
 /* ---------- forms ---------- */
 .field{margin:10px 0}
 .field label{display:block;font-size:13px;letter-spacing:.1em;color:var(--ai);margin-bottom:5px}
@@ -355,11 +356,89 @@ body.font-large h3{font-size:16.5px}
 "use strict";
 /* ---------------- 占卜全集 ― 珑珑的占卜屋（简体字版） ---------------- */
 const EDITION = "free";
-const IS_FREE = EDITION === "free";
+let IS_FREE = EDITION === "free";
 const FREE_METHODS = ["numerology", "tarot", "omikuji"];
 const FREE_SCREENS = ["home", "methods", "zukan", "settings"];
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.1.0";
 const LS_KEY = "uranai-zenbuiri-zh-v1";
+
+/* Unlock code: full features are built into the free edition and
+   unlocked with a buyer code. Only a SHA-256 hash is stored here. */
+/*UNLOCK_STRINGS_START*/
+const U = {
+  konLine: "再往后是正式版的乐趣哦。把购买者文件里的解锁码输进来，全部占术加合盘、问题占卜，珑珑都帮你读。",
+  promoTitle: "占卜全集 正式版",
+  promoDesc: "全部占术一起占＋合盘＋问题占卜<br>指定日·月运·年运＋暂存与最终汇总",
+  codeLabel: "解锁码",
+  placeholder: "例：KON-XXXX-XXXX",
+  unlockBtn: "解锁",
+  openBtn: "输入解锁码",
+  buyHtml: "还没购买的话：<a href=\"https://sho-ss.itch.io/uranai-zenbuiri-zh\" target=\"_blank\" rel=\"noopener\">在 itch.io 购买</a>",
+  note: "解锁码在购买者文件里。解锁状态只保存在这台设备上。",
+  success: "解锁成功啦，全部占术都能用了哦",
+  error: "解锁码好像不对，再确认一次哦",
+  settingsTitle: "正式版解锁",
+  statusLocked: "现在是免费版哦。输入购买者文件里的解锁码，就能使用全部占术。",
+  statusUnlocked: "正式版已解锁，全部占术都能用哦。",
+  reenter: "换手机时，在新设备上再输入一次同样的解锁码就好。",
+  badgeFree: "免费版",
+  badgeFull: "正式版",
+  titleBase: "占卜全集 ― 珑珑的占卜屋",
+  titleFreeSuffix: "（免费版）",
+  lockLabel: "正式版",
+  navSuffix: ""
+};
+/*UNLOCK_STRINGS_END*/
+const UNLOCK_HASH = "4d9c24d7a69a82958a01f5d03e38286892f0c1cb104c28f2c2f14efae3f7ff28";
+const UNLOCK_SALT = "uranai-unlock-zh:";
+const UNLOCK_KEY = LS_KEY + "-unlock";
+
+function sha256Hex(ascii){
+  function rr(v,a){return (v>>>a)|(v<<(32-a));}
+  var maxWord=Math.pow(2,32),result="",words=[],asciiBitLength=ascii.length*8;
+  var hash=sha256Hex.h=sha256Hex.h||[],k=sha256Hex.k=sha256Hex.k||[];
+  var primeCounter=k.length,isComposite={};
+  for(var candidate=2;primeCounter<64;candidate++){
+    if(!isComposite[candidate]){
+      for(var i=0;i<313;i+=candidate){isComposite[i]=candidate;}
+      hash[primeCounter]=(Math.pow(candidate,.5)*maxWord)|0;
+      k[primeCounter++]=(Math.pow(candidate,1/3)*maxWord)|0;
+    }
+  }
+  ascii+="\x80";
+  while(ascii.length%64-56) ascii+="\x00";
+  for(var i=0;i<ascii.length;i++){
+    var j=ascii.charCodeAt(i); if(j>>8) return "";
+    words[i>>2]|=j<<((3-i)%4)*8;
+  }
+  words[words.length]=(asciiBitLength/maxWord)|0;
+  words[words.length]=asciiBitLength;
+  for(var j=0;j<words.length;){
+    var w=words.slice(j,j+=16),oldHash=hash;
+    hash=hash.slice(0,8);
+    for(var i=0;i<64;i++){
+      var w15=w[i-15],w2=w[i-2],a=hash[0],e=hash[4];
+      var temp1=hash[7]+(rr(e,6)^rr(e,11)^rr(e,25))+((e&hash[5])^((~e)&hash[6]))+k[i]
+        +(w[i]=(i<16)?w[i]:(w[i-16]+(rr(w15,7)^rr(w15,18)^(w15>>>3))+w[i-7]
+          +(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
+      var temp2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+      hash=[(temp1+temp2)|0].concat(hash);
+      hash[4]=(hash[4]+temp1)|0;
+    }
+    for(var i=0;i<8;i++){hash[i]=(hash[i]+oldHash[i])|0;}
+  }
+  for(var i=0;i<8;i++){
+    for(var j=3;j+1;j--){
+      var b=(hash[i]>>(j*8))&255;
+      result+=((b<16)?"0":"")+b.toString(16);
+    }
+  }
+  return result;
+}
+function normalizeUnlockCode(s){return String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");}
+function unlockCodeValid(code){const n=normalizeUnlockCode(code);return n.length>=8 && sha256Hex(UNLOCK_SALT+n)===UNLOCK_HASH;}
+function isUnlocked(){try{return unlockCodeValid(localStorage.getItem(UNLOCK_KEY)||"");}catch(e){return false;}}
+if(EDITION==="free" && isUnlocked()) IS_FREE=false;
 
 /* ---------------- 基本工具 ---------------- */
 const $ = (sel, el) => (el || document).querySelector(sel);
@@ -2929,12 +3008,49 @@ function runMethod(methodId){
   if(m.inputs){ showInputForm(m); return; }
   const r=m.run(p,{}); if(r) showResult(r);
 }
+function unlockFormHTML(){
+  return '<div class="field"><label>'+U.codeLabel+'</label>'+
+    '<input type="text" class="unlock-code" placeholder="'+U.placeholder+'" '+
+    'autocomplete="off" autocapitalize="characters" spellcheck="false"></div>'+
+    '<button type="button" class="btn wide unlock-btn">'+U.unlockBtn+'</button>'+
+    '<p class="small">'+U.buyHtml+'</p>'+
+    '<p class="small">'+U.note+'</p>';
+}
+function bindUnlockForm(root){
+  const btn=$(".unlock-btn",root), input=$(".unlock-code",root);
+  if(!btn||!input) return;
+  btn.onclick=()=>tryUnlock(input.value);
+  input.onkeydown=e=>{ if(e.key==="Enter") tryUnlock(input.value); };
+}
+function tryUnlock(code){
+  if(!unlockCodeValid(code)){ if(typeof document!=="undefined") toast(U.error); return false; }
+  try{ localStorage.setItem(UNLOCK_KEY,normalizeUnlockCode(code)); }catch(e){}
+  IS_FREE=false; NAV=NAV_FULL;
+  try{
+    if(typeof document!=="undefined" && document.getElementById("app")){
+      buildNav(); refreshEditionChrome(); closeSheet(); render();
+    }
+  }catch(e){}
+  if(typeof document!=="undefined") toast(U.success);
+  return true;
+}
+function unlockSettingsHTML(){
+  if(EDITION!=="free") return "";
+  const unlocked=!IS_FREE;
+  return '<div class="card"><h3 style="margin-top:0">'+U.settingsTitle+'</h3>'+
+    '<p class="small">'+(unlocked?U.statusUnlocked:U.statusLocked)+'</p>'+
+    unlockFormHTML()+
+    '<p class="small">'+U.reenter+'</p></div>';
+}
 function showPromo(){
-  openSheet('<button class="sheet-close" data-close aria-label="关闭">×</button>'+
-   konBlock(konSay("之后就是正式版的乐趣了。20种占术全部一起占、相合·问题，珑珑全部为你解读哦。"))+
-   '<div class="promo"><div class="p-title">占卜全集 正式版</div>'+
-   '<p>20种占术全部一起占＋相合占卜＋问题占卜<br>指定日·月运·年运＋暂存与最终总结</p></div>');
-  $$("[data-close]",$("#sheet")).forEach(b=>b.onclick=closeSheet);
+  openSheet('<button class="sheet-close" data-close aria-label="close">×</button>'+
+   konBlock(konSay(U.konLine))+
+   '<div class="promo"><div class="p-title">'+U.promoTitle+'</div>'+
+   '<p>'+U.promoDesc+'</p></div>'+unlockFormHTML());
+  const sheet=$("#sheet");
+  $$("[data-close]",sheet).forEach(b=>b.onclick=closeSheet);
+  bindUnlockForm(sheet);
+  const input=$(".unlock-code",sheet); if(input&&input.focus) input.focus();
 }
 function showInputForm(m){
   const p=activeProfile(); let inner="";
@@ -3121,10 +3237,10 @@ function themeCountsHTML(results){
 
 /* ---------------- 画面 ---------------- */
 let currentScreen="home";
-const NAV = IS_FREE
-  ? [["home","☀","今天"],["methods","✦","占卜"],["zukan","卷","图鉴"],["settings","⚙","设置"]]
-  : [["home","☀","今天"],["methods","✦","占卜"],["question","？","问题"],["calendar","历","运势历"],
+const NAV_FREE = [["home","☀","今天"],["methods","✦","占卜"],["zukan","卷","图鉴"],["settings","⚙","设置"]];
+const NAV_FULL = [["home","☀","今天"],["methods","✦","占卜"],["question","？","问题"],["calendar","历","运势历"],
      ["compat","♥","相合"],["saved","牌","暂存"],["settings","⚙","设置"]];
+let NAV = IS_FREE ? NAV_FREE : NAV_FULL;
 function greeting(date){
   const now=date||new Date(), h=now.getHours();
   let base;
@@ -3172,6 +3288,7 @@ function screenHome(){
   }else{
     html+='<div class="promo"><div class="p-title">正式版能全部解读哦</div>'+
       '<p>20种占术全部一起占＋相合·问题＋月运·年运。<br>免费版是今日运势与数字命理·塔罗·御神签哦。</p></div>';
+    html+='<button type="button" class="btn wide" data-unlock-open>'+U.openBtn+'</button>';
   }
   html+='<p class="small">占卜结果请作为娱乐享受。西洋占星·四柱八字是近似计算，紫微斗数·宿曜占星是农历换算的简易版，吠陀占星是近似岁差换算的简易版。</p>';
   return html;
@@ -3207,7 +3324,7 @@ function screenMethods(){
     const locked=!methodAllowed(m.id);
     return '<button type="button" class="method'+(locked?" locked":"")+'" data-method="'+m.id+
       '" aria-label="'+esc(m.name)+(locked?"（正式版可用）":"")+'">'+
-      (locked?'<span class="lock">正式版</span>':"")+
+      (locked?'<span class="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'+U.lockLabel+'</span>':"")+
       '<div class="m-icon">'+esc(m.icon)+'</div><div class="m-name">'+(m.label||esc(m.name))+'</div>'+
       '<div class="m-sub">'+esc(m.sub)+'</div></button>';
   }).join("")+'</div>';
@@ -3471,12 +3588,13 @@ function screenZukan(){
   html+=ids.map(id=>{const m=METHOD_BY_ID[id];
     return '<details class="zukan"><summary>'+esc(m.icon)+'　'+esc(m.name)+'</summary>'+
       '<div class="z-body"><p>'+esc(ZUKAN[id][0])+'</p><p>'+esc(ZUKAN[id][1]||"")+'</p></div></details>';}).join("");
-  if(IS_FREE) html+='<div class="promo"><div class="p-title">正式版能读20种占术全部的图鉴哦</div></div>';
+  if(IS_FREE){ html+='<div class="promo"><div class="p-title">正式版能读20种占术全部的图鉴哦</div></div>'; html+='<button type="button" class="btn wide" data-unlock-open>'+U.openBtn+'</button>'; }
   return html;
 }
 
 function screenSettings(){
   let html='<h2>设置</h2>';
+  html+=unlockSettingsHTML();
   html+='<div class="card"><h3 style="margin-top:0">抽牌方式（所有占术共通）</h3>'+drawModeSegHTML()+
     '<p class="small">“自己选择”是排列背面朝上的牌、点选的方式，'+
     '“自动处理”是自动抽牌的方式。设置下次也会记住哦。</p></div>';
@@ -3548,6 +3666,7 @@ function profileFormHTML(p){
     '<button class="btn ghost" id="pfCancel">取消</button></div>';
 }
 function bindSettings(){
+  bindUnlockForm(document);
   bindDrawModeSeg(document);
   $$("[data-sound]").forEach(b=>b.onclick=()=>{
     state.settings.sound=b.dataset.sound==="on"; persist(); render();
@@ -3745,10 +3864,23 @@ function registerServiceWorker(){
     navigator.serviceWorker.register("sw.js").catch(()=>{});
   }catch(err){ }
 }
+function buildNav(){
+  $("#bottomNav").innerHTML=NAV.map(n=>
+    '<button type="button" data-screen="'+n[0]+'" aria-label="'+n[2]+U.navSuffix+'"><span class="n-icon" aria-hidden="true">'+n[1]+'</span>'+n[2]+'</button>').join("");
+  $$("#bottomNav button").forEach(b=>b.onclick=()=>goScreen(b.dataset.screen));
+}
+function refreshEditionChrome(){
+  $("#editionBadge").textContent=IS_FREE?U.badgeFree:U.badgeFull;
+  document.title=U.titleBase+(IS_FREE?U.titleFreeSuffix:"");
+}
 function init(){
   registerServiceWorker();
 
   document.addEventListener("pointerdown",()=>ensureAudio(),{once:true});
+  document.addEventListener("click",e=>{
+    const t=e.target&&e.target.closest?e.target.closest("[data-unlock-open]"):null;
+    if(t) showPromo();
+  });
   document.addEventListener("click",e=>{
     const b=e.target&&e.target.closest?e.target.closest("button"):null;
     if(!b||b.disabled) return;
@@ -3756,11 +3888,8 @@ function init(){
     if(b.hasAttribute("data-sound")) return;
     playSound("tap");
   });
-  $("#editionBadge").textContent=IS_FREE?"免费版":"正式版";
-  document.title="占卜全集 ― 珑珑的占卜屋"+(IS_FREE?"（免费版）":"");
-  $("#bottomNav").innerHTML=NAV.map(n=>
-    '<button type="button" data-screen="'+n[0]+'" aria-label="'+n[2]+'的页面"><span class="n-icon" aria-hidden="true">'+n[1]+'</span>'+n[2]+'</button>').join("");
-  $$("#bottomNav button").forEach(b=>b.onclick=()=>goScreen(b.dataset.screen));
+  refreshEditionChrome();
+  buildNav();
   syncProfileBar();
   $("#profileSelect").onchange=e=>{
     state.activeProfileId=e.target.value; persist(); render();
@@ -3789,7 +3918,7 @@ if(typeof module!=="undefined"&&module.exports){
     shareCardModel,wrapCardLines,seasonalInfo,greeting,shouldShowOnboarding,onboardingHTML,
     ZODIAC12,branchRelation,zodiac12Result,ANGEL_DIGITS,angelNumberResult,LENORMAND,lenormandResult,
     LENORMAND9_POS,lenormand9Result,playSound,reducedMotion,FOX_ORACLE,foxOracleResult,cardBackHTML,faceCardsHTML,resultSheetHTML,
-    vedaResult,vedaMoon,NAKSHATRAS,VEDA_RASHI,sanitizeHistory,recordTodayHistory,historySeries,historyHTML,STROKE_DICT,getState:()=>state};
+    vedaResult,vedaMoon,NAKSHATRAS,VEDA_RASHI,sanitizeHistory,recordTodayHistory,historySeries,historyHTML,STROKE_DICT,getState:()=>state,unlockCodeValid,isUnlocked,normalizeUnlockCode,tryUnlock,methodAllowed,screenAllowed,isFree:()=>IS_FREE,navItems:()=>NAV,showPromo,unlockSettingsHTML};
 }
 </script>
 </body>
